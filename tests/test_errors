@@ -1,0 +1,27 @@
+"""Tests for project_memory.errors."""
+
+from project_memory import errors
+
+EXAMPLES = [
+    errors.DecisionNotFoundError("0007", ["0001"]),
+    errors.DraftNotFoundError("deadbeef"),
+    errors.InvalidDecisionFileError("a/0001-x.md", "bad"),
+    errors.NotEnglishError("title"),
+    errors.InvalidConfigError("SOME_SETTING", "bad value"),
+    errors.InvalidSupersedeError("0001", "not active"),
+]
+
+
+def test_every_error_belongs_to_the_family():
+    assert all(isinstance(e, errors.ProjectMemoryError) for e in EXAMPLES)
+
+
+def test_every_error_has_a_code_and_a_hint():
+    for e in EXAMPLES:
+        assert e.code.isupper() and e.code != "ERROR"
+        assert len(e.hint) > 10
+
+
+def test_codes_are_unique():
+    codes = [e.code for e in EXAMPLES]
+    assert len(set(codes)) == len(codes)
