@@ -48,6 +48,10 @@ SEARCH_STOPWORDS = frozenset({
 ENV_DECISIONS_DIR = "PROJECT_MEMORY_DIR"
 ENV_DRAFT_TTL_HOURS = "PROJECT_MEMORY_DRAFT_TTL_HOURS"
 
+# ---------- timeout ----------
+
+DEFAULT_TIMEOUT_SECONDS = 10.0
+ENV_TIMEOUT_SECONDS = "PROJECT_MEMORY_TIMEOUT_SECONDS"
 
 @dataclass(frozen=True)
 class Settings:
@@ -55,48 +59,47 @@ class Settings:
 
     decisions_dir: Path
     draft_ttl: timedelta = DEFAULT_DRAFT_TTL
+    operation_timeout: float = DEFAULT_TIMEOUT_SECONDS
 
     @property
     def drafts_dir(self) -> Path:
         return self.decisions_dir / DRAFTS_FOLDER_NAME
 
 
-def find_decisions_dir(start: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
-    """Decide which folder holds the decisions.
+def _positive_number(env: Mapping[str, str], name: str, default: float) -> float:
+    """Read a positive number from the environment, or use the default."""
+    raw = env.get(name)
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        value = 0.0
+    if value <= 0:
+        raise InvalidConfigError(name, f"'{raw}' is not a positive number")
+    return value
 
-    Order: the environment variable, then the nearest parent folder that already
-    has a .decisions folder or a .git folder, then the starting folder itself.
-    """
+def find_decisions_dir(start=None, env=None) -> Path:
     env = os.environ if env is None else env
     override = env.get(ENV_DECISIONS_DIR)
     if override:
         return Path(override).expanduser().resolve()
-
     start = (start or Path.cwd()).resolve()
     for folder in (start, *start.parents):
         if (folder / DECISIONS_FOLDER_NAME).is_dir() or (folder / ".git").exists():
             return folder / DECISIONS_FOLDER_NAME
     return start / DECISIONS_FOLDER_NAME
-
-
+    
 def load_settings(start: Path | None = None, env: Mapping[str, str] | None = None) -> Settings:
     """Build the settings from the environment and the current folder."""
     env = os.environ if env is None else env
-
-    ttl = DEFAULT_DRAFT_TTL
-    raw_hours = env.get(ENV_DRAFT_TTL_HOURS)
-    if raw_hours:
-        try:
-            hours = float(raw_hours)
-        except ValueError:
-            hours = 0.0
-        if hours <= 0:
-            raise InvalidConfigError(
-                ENV_DRAFT_TTL_HOURS, f"'{raw_hours}' is not a positive number of hours"
-            )
-        ttl = timedelta(hours=hours)
-
-    return Settings(decisions_dir=find_decisions_dir(start, env), draft_ttl=ttl)
+    hours = _positive_number(env, ENV_DRAFT_TTL_HOURS, DEFAULT_DRAFT_TTL.total_seconds() / 3600)
+    seconds = _positive_number(env, ENV_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS)
+    return Settings(
+        decisions_dir=find_decisions_dir(start, env),
+        draft_ttl=timedelta(hours=hours),
+        operation_timeout=seconds,
+    )
     # ---------- conflict check ----------
 
 FILE_MATCH_BONUS = 6.0          # added when a decision covers a file the change touches

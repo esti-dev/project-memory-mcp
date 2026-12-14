@@ -56,3 +56,17 @@ def test_invalid_ttl_is_rejected(tmp_path, bad_value):
 def test_drafts_folder_is_inside_decisions_folder(tmp_path):
     settings = load_settings(start=tmp_path, env={"PROJECT_MEMORY_DIR": str(tmp_path / "d")})
     assert settings.drafts_dir == settings.decisions_dir / ".drafts"
+
+def test_default_timeout(tmp_path):
+    assert load_settings(start=tmp_path, env={}).operation_timeout == 10.0
+
+
+def test_timeout_from_environment(tmp_path):
+    settings = load_settings(start=tmp_path, env={"PROJECT_MEMORY_TIMEOUT_SECONDS": "3"})
+    assert settings.operation_timeout == 3.0
+
+
+@pytest.mark.parametrize("bad_value", ["abc", "0", "-1"])
+def test_invalid_timeout_is_rejected(tmp_path, bad_value):
+    with pytest.raises(InvalidConfigError):
+        load_settings(start=tmp_path, env={"PROJECT_MEMORY_TIMEOUT_SECONDS": bad_value})

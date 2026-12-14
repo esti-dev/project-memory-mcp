@@ -150,4 +150,6 @@ def build_server(handlers: Handlers) -> FastMCP:
 def create_server() -> FastMCP:
     settings = load_settings()
     service = DecisionService.from_settings(settings)
-    return build_server(Handlers(service, settings.decisions_dir.parent))
+    return build_server(
+        Handlers(service, settings.decisions_dir.parent, settings.operation_timeout)
+    )

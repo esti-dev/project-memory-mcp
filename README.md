@@ -90,6 +90,7 @@ Then **fully quit and restart** Claude Desktop. The six tools appear under the t
 |---|---|---|
 | `PROJECT_MEMORY_DIR` | Folder that holds the decisions | nearest `.decisions` or Git root above the working folder |
 | `PROJECT_MEMORY_DRAFT_TTL_HOURS` | Hours a draft waits for approval | `24` |
+| `PROJECT_MEMORY_TIMEOUT_SECONDS` | Longest time one tool call may take | `10` |
 
 ## Files on disk
 
@@ -116,6 +117,7 @@ npx @modelcontextprotocol/inspector@latest python -m project_memory
 Every tool answers with `{"ok": true, "result": "..."}` or
 `{"ok": false, "error": {"code": "...", "message": "...", "hint": "..."}}`.
 Unexpected failures return `INTERNAL_ERROR`; the details go to the server log on stderr.
+A call that takes too long returns TIMEOUT; the work may still finish in the background, so check before retrying.
 
 ## Development
 

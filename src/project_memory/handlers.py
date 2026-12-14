@@ -17,17 +17,22 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from project_memory.config import MAX_LIMIT, MAX_OUTPUT_CHARS, MAX_QUERY_LENGTH
+from project_memory.config import (
+        DEFAULT_TIMEOUT_SECONDS,
+        MAX_LIMIT,
+        MAX_OUTPUT_CHARS,
+        MAX_QUERY_LENGTH,
+)
 from project_memory.conflicts import find_conflicts, format_report
 from project_memory.errors import ProjectMemoryError
 from project_memory.models import Decision, DecisionContent
 from project_memory.search import decisions_for_file, search, warning_for
 from project_memory.service import DecisionService
+from project_memory.timeout import run_with_timeout
 
 logger = logging.getLogger("project_memory")
 
 Response = dict[str, Any]
-
 
 # ---------- answer shapes ----------
 
@@ -74,7 +79,8 @@ def guarded(method):
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs) -> Response:
         try:
-            return success(cap_text(method(self, *args, **kwargs)))
+            text = run_with_timeout(lambda: method(self, *args, **kwargs), self.timeout)
+            return success(cap_text(text))
         except Exception as exc:  # noqa: BLE001 - this is the one place that must catch everything
             return error_response(exc)
 
@@ -143,9 +149,15 @@ def to_project_path(file_path: str, project_root: Path) -> str:
 # ---------- the tools ----------
 
 class Handlers:
-    def __init__(self, service: DecisionService, project_root: Path) -> None:
+    def __init__(
+        self,
+        service: DecisionService,
+        project_root: Path,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> None:
         self.service = service
         self.project_root = project_root
+        self.timeout = timeout
 
     def _load(self):
         result = self.service.decisions.load_all()

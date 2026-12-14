@@ -91,3 +91,16 @@ class InvalidSupersedeError(ProjectMemoryError):
     def __init__(self, decision_id: str, problem: str) -> None:
         self.decision_id = decision_id
         super().__init__(f"Decision '{decision_id}' cannot be superseded: {problem}")
+
+class OperationTimeoutError(ProjectMemoryError):
+    """Raised when an operation takes longer than the allowed time."""
+
+    code = "TIMEOUT"
+    hint = (
+        "The operation may still finish in the background. Check with search_decisions "
+        "before trying again, so you do not create a duplicate."
+    )
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        super().__init__(f"The operation did not finish within {seconds:g} seconds.")

@@ -9,6 +9,7 @@ EXAMPLES = [
     errors.NotEnglishError("title"),
     errors.InvalidConfigError("SOME_SETTING", "bad value"),
     errors.InvalidSupersedeError("0001", "not active"),
+    errors.OperationTimeoutError(10),
 ]
 
 

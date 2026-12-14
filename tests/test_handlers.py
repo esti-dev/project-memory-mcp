@@ -219,3 +219,16 @@ def test_long_output_is_truncated_with_a_note():
 def test_short_output_is_untouched():
     from project_memory.handlers import cap_text
     assert cap_text("hello") == "hello"
+
+# ---------- timeout ----------
+
+def test_slow_tool_returns_a_timeout_error(storage, drafts, tmp_path, monkeypatch):
+    import time
+
+    slow = Handlers(DecisionService(storage, drafts), tmp_path, timeout=0.05)
+    monkeypatch.setattr(storage, "load_all", lambda: time.sleep(0.5))
+
+    error = error_of(slow.search("jwt"))
+
+    assert error["code"] == "TIMEOUT"
+    assert "search_decisions" in error["hint"]
